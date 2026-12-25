@@ -64,8 +64,8 @@ modinfo .work/uvm/nvidia-uvm.ko
 sha256sum .work/uvm/nvidia-uvm.ko
 ```
 
-The load target must be `7.0.0-1019-nvidia-64k` with 65,536-byte pages and the
-matching NVIDIA 580.178.04 driver. Historical binary hashes in the result file
+The load target must be a [registered kernel](compatibility.md) with 65,536-byte pages and
+its matching NVIDIA driver. Historical binary hashes in the result file
 identify the tested artifacts; a new build may have a different binary hash.
 
 Secure Boot requires signing the module with a locally held, enrolled key using
@@ -75,7 +75,7 @@ For this temporary build only, sign the output directly after selecting your
 enrolled `DGX_MOK_DIR`:
 
 ```sh
-sudo /lib/modules/7.0.0-1019-nvidia-64k/build/scripts/sign-file sha256 \
+sudo /lib/modules/$(uname -r)/build/scripts/sign-file sha256 \
   "$DGX_MOK_DIR/MOK.priv" "$DGX_MOK_DIR/MOK.der" \
   .work/uvm/nvidia-uvm.ko
 ```

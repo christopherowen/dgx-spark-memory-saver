@@ -50,7 +50,7 @@ dependency without registering NVIDIA's separate DKMS build. Simulate the
 transaction first and retain firmware needed by the previous driver.
 
 Use the shared [DKMS registration and build commands](dkms.md), package version
-0.4.1. The builder selects the R610 manifest from the target kernel's installed
+0.4.2. The builder selects the R610 manifest from the target kernel's installed
 RM version and reports its conditional qualification. It does not install an RM
 correction, change system-pool settings or claim that stock R610 is safe.
 

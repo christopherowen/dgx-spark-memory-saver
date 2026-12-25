@@ -3,9 +3,10 @@
 [← README](../README.md) · [Build and sign UVM](installation.md) · [Rollback](maintenance.md)
 
 These instructions reproduce the **tested DGX OS / Ubuntu 24.04 aarch64 package
-combination**. They are for an existing Spark with working NVIDIA 580.178.04
-userspace and the stock `7.0.0-1019-nvidia` kernel. They are not a general driver
-upgrade recipe. CPU base page size is a kernel build choice, not a GRUB flag.
+combination**, `7.0.0-1019` with NVIDIA 580.178.04, or its
+[conditional](compatibility.md) successor, `7.0.0-1027` with 580.196.07. They are for
+an existing Spark whose stock 4 KiB kernel and NVIDIA userspace already match one of
+those pairs. They are not a general driver upgrade recipe. CPU base page size is a kernel build choice, not a GRUB flag.
 
 Do this in a maintenance window, with GPU workloads stopped and console access
 available. For distributed serving, prepare and validate every node before
@@ -27,17 +28,23 @@ findmnt /
 df -h / /boot
 sudo grub-editenv list
 
-target_kernel=7.0.0-1019-nvidia-64k
-stock_kernel=7.0.0-1019-nvidia
-kernel_package_version=7.0.0-1019.19~24.04.2
-nvidia_source_version=580.178.04-0ubuntu0.24.04.1
+# NVIDIA 580.196.07: what Ubuntu's archive installs now
+target_kernel=7.0.0-1027-nvidia-64k
+stock_kernel=7.0.0-1027-nvidia
+kernel_package_version=7.0.0-1027.28~24.04.1
+nvidia_source_version=580.196.07-0ubuntu0.24.04.1
+# NVIDIA 580.178.04: only where that driver is still installed
+# target_kernel=7.0.0-1019-nvidia-64k
+# stock_kernel=7.0.0-1019-nvidia
+# kernel_package_version=7.0.0-1019.19~24.04.2
+# nvidia_source_version=580.178.04-0ubuntu0.24.04.1
 sudo apt-get update
 apt-cache policy "linux-image-$target_kernel" "linux-modules-$target_kernel" \
   "linux-headers-$target_kernel" "linux-tools-$target_kernel" \
   "linux-modules-nvidia-580-open-$target_kernel" nvidia-kernel-source-580-open
 ```
 
-Require `aarch64`, the stock kernel above, `4096`, and driver `580.178.04`.
+Require `aarch64`, the stock kernel above, `4096`, and the driver of the pair you chose.
 Resolve any pending `next_entry`, `prev_entry` or `initrdfail` override before
 continuing. Empty values are normal. Retain enough disk space for both kernels,
 the driver build and, if used, the separate 16 GiB swap file below.
@@ -145,7 +152,7 @@ dkms status
 sudo grub-script-check /boot/grub/grub.cfg
 ```
 
-Require driver `580.178.04`, target-kernel vermagic, the target modules in the
+Require the driver of the pair you chose, target-kernel vermagic, the target modules in the
 initramfs, and signed modules under Secure Boot. Check every extra module your
 machine depends on, including the fan controller if installed. The current
 kernel and page size should still be unchanged.
@@ -207,8 +214,8 @@ entry for one boot while retaining the stock normal default. Set these again
 if you opened a new shell after key enrollment:
 
 ```bash
-target_kernel=7.0.0-1019-nvidia-64k
-stock_kernel=7.0.0-1019-nvidia
+target_kernel=7.0.0-1027-nvidia-64k   # the values from step 1
+stock_kernel=7.0.0-1027-nvidia
 (
   set -euo pipefail
   root_uuid=$(findmnt -n -o UUID /)
@@ -243,7 +250,7 @@ swapon --show
 sudo journalctl -k -b -p warning
 ```
 
-Require `7.0.0-1019-nvidia-64k`, `65536`, driver `580.178.04`, and working
+Require the target kernel, `65536`, the driver of the pair you chose, and working
 network/fan/CPU governor services. On the tested hosts the CPU governors read
 `performance`. The governor service exits after setting them: `inactive` is
 normal after a successful run. Require `Result=success`, `ExecMainStatus=0`,

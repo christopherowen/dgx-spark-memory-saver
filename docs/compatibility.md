@@ -10,6 +10,7 @@ selection authority.
 | NVIDIA version | Source package revision | Kernel | Qualification |
 | --- | --- | --- | --- |
 | 580.178.04 | 580.178.04-0ubuntu0.24.04.1 | 7.0.0-1019-nvidia-64k | Allocator and 0.2.0 lifecycle validated on the fleet; production choice |
+| 580.196.07 | 580.196.07-0ubuntu0.24.04.1 | 7.0.0-1025-nvidia-64k, 7.0.0-1027-nvidia-64k | Conditional: same patch on byte-identical source files; DKMS build, signing, install, removal and driver upgrade checked in containers ([record](../results/2026-12-25-driver-580.196.07/checks.json)); GPU checks only from [another site](https://github.com/christopherowen/spark-ds41f/issues/1403), on 1027 |
 | 610.57.04 | 610.57.04-0ubuntu0.24.04.3 | 7.0.0-1019-nvidia-64k | Conditional: bounded GPU and serving checks with a separate RM correction and system pools disabled; stock R610 failed |
 
 Version 0.4.0 generalizes the packaging. It retains both allocator patches
@@ -41,6 +42,11 @@ artifact hash. Existing work must be explicitly cleaned before another build.
 Installing registers only UVM, even though NVIDIA's build also produces RM to
 resolve symbols. No allocator implementation is duplicated in Python or DKMS.
 
+Ubuntu ties each kernel's precompiled modules to one driver. Its 1019 modules
+require 580.178.04, and its current 1025 and 1027 modules require 580.196.07 or
+later, so those are the registered pairs. Since 2026-12-04 the archive carries only
+the 580.196.07 driver packages: it can no longer install the 1019 set on a new machine.
+
 ## Add a release
 
 1. Record the exact NVIDIA source package and stock module package. Add a source
@@ -62,6 +68,10 @@ resolve symbols. No allocator implementation is duplicated in Python or DKMS.
    a release. Preserve old registered DKMS source until it has been removed.
 
 ## Driver upgrades and removal
+
+When an update brings a new kernel, DKMS builds for it if the pair is registered and
+skips it otherwise. During that update apt runs DKMS once before the kernel's NVIDIA
+modules exist; 0.4.2 skips that pass and builds on the next one.
 
 Remove the installed override before replacing NVIDIA packages. DKMS does not
 automatically remove an old UVM when an unrelated RM package changes on the same

@@ -8,11 +8,22 @@ against 3.0.11 and the fleet's 3.4.3). Its UVM module packs eligible tables by
 default. There is no global modprobe option and no new boot service. CUDA
 clients load UVM normally.
 
-**Supported combination:** Linux aarch64, `7.0.0-1019-nvidia-64k`, NVIDIA
-`580.178.04`, source package `580.178.04-0ubuntu0.24.04.1`, and the matching
-precompiled NVIDIA kernel-module package. Other kernels, including the 4 KiB
-fallback, are excluded. `AUTOINSTALL=yes` supports this exact combination;
-future kernel/driver versions require an updated, validated compatibility pin.
+**Supported combinations:** Linux aarch64 and one of these pairs, with the matching
+source package and precompiled NVIDIA kernel-module package:
+
+| Kernel | NVIDIA driver | Status |
+| --- | --- | --- |
+| `7.0.0-1019-nvidia-64k` | `580.178.04` | validated |
+| `7.0.0-1025-nvidia-64k`, `7.0.0-1027-nvidia-64k` | `580.196.07` | [conditional](compatibility.md) |
+
+Other kernels, including the 4 KiB fallback, are excluded. `AUTOINSTALL=yes`
+supports these pairs only; future kernel/driver versions require an updated,
+reviewed compatibility pin. The commands below use `$target_kernel`: set it to the
+64 KiB kernel you are installing for, in every shell you use.
+
+```sh
+target_kernel=7.0.0-1027-nvidia-64k   # or 7.0.0-1025-nvidia-64k, 7.0.0-1019-nvidia-64k
+```
 
 DKMS packages only `nvidia-uvm`. The build also compiles RM to resolve its symbols,
 but DKMS does not install that RM output. The packaged NVIDIA RM, modeset, DRM
@@ -30,8 +41,8 @@ build tools. Then check:
 sudo apt-get --no-remove install dkms openssl mokutil
 dkms --version
 dkms status
-modinfo -k 7.0.0-1019-nvidia-64k -F filename nvidia_uvm
-modinfo -k 7.0.0-1019-nvidia-64k -F version nvidia
+modinfo -k "$target_kernel" -F filename nvidia_uvm
+modinfo -k "$target_kernel" -F version nvidia
 ```
 
 Before first installation, UVM should resolve to the packaged file under
@@ -86,25 +97,26 @@ not required; this project does not disable Secure Boot.
 
 ## 3. Register only the build inputs
 
-Version `0.4.1` is the DKMS package version, independent of NVIDIA's module
-version. These commands retain the production R580 package setup; the same build
-helper selects R610 when that reviewed profile is installed. Read its
+Version `0.4.2` is the DKMS package version, independent of NVIDIA's module
+version. The build helper selects the profile for the NVIDIA driver installed for the
+target kernel, including R610. Read its
 [conditional requirements](driver-610.md) before using R610. From the checkout root:
 
 ```bash
 (
   set -euo pipefail
-  destination=/usr/src/dgx-spark-memory-saver-0.4.1
+  destination=/usr/src/dgx-spark-memory-saver-0.4.2
   test ! -e "$destination"
   sudo install -d "$destination/scripts" "$destination/patches" "$destination/packaging"
-  sudo install -m 0644 dkms.conf compatibility.json provenance.json provenance-610.json "$destination/"
+  sudo install -m 0644 dkms.conf compatibility.json "$destination/"
+  sudo install -m 0644 provenance.json provenance-580.196.json provenance-610.json "$destination/"
   sudo install -m 0755 scripts/driver-build scripts/refresh-initramfs "$destination/scripts/"
   sudo install -m 0644 scripts/driver_build.py "$destination/scripts/"
   sudo install -m 0644 patches/0001-pack-user-leaf-tables.patch \
     patches/0002-pack-user-leaf-tables-610.patch "$destination/patches/"
   sudo install -m 0644 packaging/enable-packing.patch "$destination/packaging/"
 )
-sudo dkms add -m dgx-spark-memory-saver -v 0.4.1
+sudo dkms add -m dgx-spark-memory-saver -v 0.4.2
 ```
 
 This copies no keys, binaries, results, `.work` directory or NVIDIA source tree.
@@ -114,18 +126,18 @@ and patches an isolated copy inside DKMS's build directory.
 ## 4. Build and install
 
 ```sh
-sudo dkms build -m dgx-spark-memory-saver -v 0.4.1 -k 7.0.0-1019-nvidia-64k
-sudo dkms install -m dgx-spark-memory-saver -v 0.4.1 -k 7.0.0-1019-nvidia-64k
+sudo dkms build -m dgx-spark-memory-saver -v 0.4.2 -k "$target_kernel"
+sudo dkms install -m dgx-spark-memory-saver -v 0.4.2 -k "$target_kernel"
 dkms status -m dgx-spark-memory-saver
-modinfo -k 7.0.0-1019-nvidia-64k -F filename nvidia_uvm
-modinfo -k 7.0.0-1019-nvidia-64k -F version nvidia_uvm
-modinfo -k 7.0.0-1019-nvidia-64k -F vermagic nvidia_uvm
-modinfo -k 7.0.0-1019-nvidia-64k -F signer nvidia_uvm
-modinfo -k 7.0.0-1019-nvidia-64k -p nvidia_uvm
+modinfo -k "$target_kernel" -F filename nvidia_uvm
+modinfo -k "$target_kernel" -F version nvidia_uvm
+modinfo -k "$target_kernel" -F vermagic nvidia_uvm
+modinfo -k "$target_kernel" -F signer nvidia_uvm
+modinfo -k "$target_kernel" -p nvidia_uvm
 ```
 
 Expect `installed`, an `updates/dkms/nvidia-uvm.ko` path (possibly compressed),
-NVIDIA version `580.178.04`, matching kernel vermagic, the intended signer and
+the NVIDIA version paired with that kernel above, matching kernel vermagic, the intended signer and
 `uvm_pack_sysmem_leaf_tables` among the parameters. The kernel and source
 fingerprints are checked during build; the pre-install hook rechecks them and
 the packaged RM/UVM and the actual cached DKMS artifact even when DKMS reuses
@@ -141,8 +153,8 @@ DKMS versions differ in how they surface post-hook failures: inspect hook output
 and require the following explicit refresh to succeed before loading/rebooting:
 
 ```sh
-sudo depmod 7.0.0-1019-nvidia-64k
-sudo update-initramfs -u -k 7.0.0-1019-nvidia-64k
+sudo depmod "$target_kernel"
+sudo update-initramfs -u -k "$target_kernel"
 ```
 
 On newer DKMS, the original module is archived with its path for restoration;
@@ -184,15 +196,15 @@ the stock module does not recognize it.
 
 ## Updates
 
-To migrate from `0.1.0`, `0.2.0`, the experimental `0.3.0` or `0.4.0`, remove that exact
+To migrate from `0.1.0`, `0.2.0`, the experimental `0.3.0`, `0.4.0` or `0.4.1`, remove that exact
 registration using its recorded version,
-verify stock restoration, and then register `0.4.1`. Do not overwrite the old
+verify stock restoration, and then register `0.4.2`. Do not overwrite the old
 registered source or delete DKMS backup directories.
 
 `git pull` updates the checkout, not `/usr/src` or DKMS's registered source.
 For a new project version, remove the old registration as below, then copy and
 register the new version using its `dkms.conf`. Do not overwrite registered
-source while its module is installed. For a changed checkout retaining `0.4.1`,
+source while its module is installed. For a changed checkout retaining `0.4.2`,
 remove that registration and its source directory before copying it afresh.
 
 **Remove memory-saver before upgrading NVIDIA packages.** Build exclusions and
@@ -217,7 +229,7 @@ uname -r
 dkms status -m dgx-spark-memory-saver
 ```
 
-The commands below remove version `0.4.1`. If status reports a different
+The commands below remove version `0.4.2`. If status reports a different
 version, use that exact version in the removal and source-cleanup commands.
 Stop here if DKMS reports a broken registration: preserve its source and
 `original_module` backup while repairing the registration. Do not delete those
@@ -230,7 +242,7 @@ On the candidate kernel, confirm `sudo fuser /dev/nvidia-uvm` reports no users,
 then unload UVM if present:
 
 ```sh
-if [ "$(uname -r)" = 7.0.0-1019-nvidia-64k ] && [ -d /sys/module/nvidia_uvm ]; then
+if [ "$(uname -r)" = "$target_kernel" ] && [ -d /sys/module/nvidia_uvm ]; then
   sudo modprobe -r nvidia_uvm
 fi
 ```
@@ -244,9 +256,9 @@ need not be unloaded to remove the candidate kernel's on-disk override.
 ```bash
 (
   set -e
-  sudo dkms remove -m dgx-spark-memory-saver -v 0.4.1 --all
-  sudo depmod 7.0.0-1019-nvidia-64k
-  sudo update-initramfs -u -k 7.0.0-1019-nvidia-64k
+  sudo dkms remove -m dgx-spark-memory-saver -v 0.4.2 --all
+  sudo depmod "$target_kernel"
+  sudo update-initramfs -u -k "$target_kernel"
 )
 ```
 
@@ -259,16 +271,16 @@ not remove an installed DKMS override.
 
 ```sh
 dkms status -m dgx-spark-memory-saver
-modinfo -k 7.0.0-1019-nvidia-64k -F filename nvidia_uvm
-modinfo -k 7.0.0-1019-nvidia-64k -F version nvidia_uvm
-modinfo -k 7.0.0-1019-nvidia-64k -p nvidia_uvm
+modinfo -k "$target_kernel" -F filename nvidia_uvm
+modinfo -k "$target_kernel" -F version nvidia_uvm
+modinfo -k "$target_kernel" -p nvidia_uvm
 ```
 
 Require:
 
 - No remaining memory-saver registration in DKMS status.
 - The UVM path under `kernel/nvidia-580-open/`, not `updates/dkms/`.
-- NVIDIA version `580.178.04`.
+- The same NVIDIA version as `modinfo -k "$target_kernel" -F version nvidia`.
 - No `uvm_pack_sysmem_leaf_tables` parameter in the parameter list.
 
 If DKMS removal succeeded but the packaged file was not restored, repair the
@@ -278,9 +290,9 @@ exact precompiled package before loading anything:
 (
   set -e
   sudo env NEEDRESTART_MODE=l apt-get --no-remove --reinstall install \
-    linux-modules-nvidia-580-open-7.0.0-1019-nvidia-64k
-  sudo depmod 7.0.0-1019-nvidia-64k
-  sudo update-initramfs -u -k 7.0.0-1019-nvidia-64k
+    "linux-modules-nvidia-580-open-$target_kernel"
+  sudo depmod "$target_kernel"
+  sudo update-initramfs -u -k "$target_kernel"
 )
 ```
 
@@ -312,7 +324,7 @@ every rank before restarting them together.
 Only after DKMS status is clear and stock restoration is verified:
 
 ```sh
-sudo rm -rf -- /usr/src/dgx-spark-memory-saver-0.4.1
+sudo rm -rf -- /usr/src/dgx-spark-memory-saver-0.4.2
 ```
 
 The ordinary checkout and its `.work` build directory can then be removed too,

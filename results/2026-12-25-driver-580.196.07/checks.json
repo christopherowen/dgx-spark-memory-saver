@@ -1,0 +1,69 @@
+{
+  "date": "2026-12-25",
+  "commit": "67294d9634bbb82e09d560fe6912c1eb36c7012e",
+  "purpose": "Register NVIDIA 580.196.07 for the 1025 and 1027 64 KiB kernels, and check the upgrade from 580.178.04.",
+  "method": "Real Ubuntu packages and DKMS 3.0.11 in ubuntu:24.04 containers on a DGX Spark. Nothing was installed on the host, no module was loaded and no GPU was used. Containers have no initramfs, so its refresh was not exercised.",
+  "source_review": {
+    "nvidia-kernel-source-580-open": "580.196.07-0ubuntu0.24.04.1",
+    "patched_files_identical_to_580.178.04": [
+      "nvidia-uvm/uvm_mmu.c",
+      "nvidia-uvm/uvm_mmu.h"
+    ],
+    "other_differences_in_nvidia-uvm": [
+      "uvm_ce_test.c: a self-test skips one ciphertext comparison below 16 bytes"
+    ]
+  },
+  "stock_module_srcversions_1025_and_1027": {
+    "nvidia": "59E82A5AD55C0C51EA4ECE3",
+    "nvidia-drm": "1E2FC371183BA380120C141",
+    "nvidia-modeset": "79CC185A1D9735C3128FD88",
+    "nvidia-peermem": "05E8CF2F419E46C7D3D974E",
+    "nvidia-uvm": "682A6373657597E4802A919"
+  },
+  "cases": {
+    "7.0.0-1019-nvidia-64k with 580.178.04": {
+      "kernel_package_version": "7.0.0-1019.19~24.04.2+2",
+      "build_exit": 0,
+      "install_exit": 0,
+      "signed": "throwaway key, not enrolled",
+      "packed_uvm_srcversion": "37A4D127AE60F1F3AE60A02",
+      "remove_exit": 0,
+      "uvm_srcversion_after_remove": "09F2A78862D06017E9324B6",
+      "note": "Same packed srcversion as the 0.4.1 module in use on the fleet. 580.178.04 packages came from Launchpad: the archive no longer has them."
+    },
+    "7.0.0-1025-nvidia-64k with 580.196.07": {
+      "kernel_package_version": "7.0.0-1025.26~24.04.1+1",
+      "build_exit": 0,
+      "install_exit": 0,
+      "signed": "throwaway key, not enrolled",
+      "packed_uvm_srcversion": "4AD25EAE1E4F8884887585E",
+      "remove_exit": 0,
+      "uvm_srcversion_after_remove": "682A6373657597E4802A919"
+    },
+    "7.0.0-1027-nvidia-64k with 580.196.07": {
+      "kernel_package_version": "7.0.0-1027.28~24.04.1",
+      "build_exit": 0,
+      "install_exit": 0,
+      "signed": "throwaway key, not enrolled",
+      "packed_uvm_srcversion": "4AD25EAE1E4F8884887585E",
+      "remove_exit": 0,
+      "uvm_srcversion_after_remove": "682A6373657597E4802A919"
+    },
+    "upgrade from 1019 to 1027 with 0.4.2 installed": {
+      "apt_exit": 0,
+      "packed_uvm_srcversion": "4AD25EAE1E4F8884887585E",
+      "first_attempt": "At commit 68913bf, apt exited 100: DKMS ran for the headers before the NVIDIA modules existed. dpkg --configure -a completed it. Fixed in 67294d9."
+    },
+    "upgrade from 1019 to 1027 with 0.4.1 installed, then 0.4.2": {
+      "apt_exit": 0,
+      "after_upgrade": "DKMS skipped 1027; stock UVM 682A6373657597E4802A919 selected, no packing",
+      "after_0.4.2": "packed UVM 4AD25EAE1E4F8884887585E installed"
+    },
+    "simulated dist-upgrade on the 1019 set": {
+      "without_hold": "removes linux-modules-nvidia-580-open-7.0.0-1019-nvidia-64k, installs 580.196.07",
+      "with_hold": "nvidia-kernel-common-580 and nvidia-kernel-source-580-open kept back"
+    }
+  },
+  "hardware_free_tests": "Ran 47 tests: OK",
+  "outstanding": "Loading on our own Sparks: allocation readback, large pinned transfer, graph replay, memory saving, serving, and reboot under Secure Boot."
+}
