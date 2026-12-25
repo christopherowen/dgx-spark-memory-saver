@@ -7,6 +7,7 @@ import copy
 import hashlib
 import importlib.machinery
 import importlib.util
+import os
 from pathlib import Path
 import re
 import subprocess
@@ -256,6 +257,23 @@ class PackagingChecks(unittest.TestCase):
             command.assert_called_once_with('depmod', driver.KERNEL)
 
 
+    def source_dkms_conf(self, shell, module_package_status):
+        # A stand-in dpkg-query, so the result does not depend on this machine's packages.
+        with tempfile.TemporaryDirectory() as tmp:
+            query = Path(tmp) / 'dpkg-query'
+            query.write_text(f'#!/bin/sh\n[ -n "{module_package_status}" ] || exit 1\necho {module_package_status}\n')
+            query.chmod(0o755)
+            return subprocess.check_output(['bash', '-c', shell], cwd=ROOT, text=True,
+                                           env=dict(os.environ, PATH=tmp + os.pathsep + os.environ['PATH'])).splitlines()
+
+    def test_dkms_waits_for_the_kernels_nvidia_modules(self):
+        # apt configures the headers, which runs DKMS, before the NVIDIA modules exist.
+        shell = 'kernelver=7.0.0-1027-nvidia-64k\nsource ./dkms.conf\necho "$BUILD_EXCLUSIVE_KERNEL"\n'
+        for status, builds in [('installed', True), ('unpacked', False), ('half-configured', False), ('', False)]:
+            with self.subTest(status=status):
+                pattern, = self.source_dkms_conf(shell, status)
+                self.assertEqual(bool(re.search(pattern, '7.0.0-1027-nvidia-64k')), builds)
+
     def test_dkms_registers_only_uvm_with_exact_kernel_and_arch(self):
         shell = '''kernelver=7.0.0-1019-nvidia-64k
 kernel_source_dir=/lib/modules/$kernelver/build
@@ -264,7 +282,7 @@ arch=aarch64
 source ./dkms.conf
 printf '%s\\n' "$PACKAGE_NAME" "$PACKAGE_VERSION" "${#BUILT_MODULE_NAME[@]}" "${BUILT_MODULE_NAME[0]}" "$AUTOINSTALL" "$BUILD_EXCLUSIVE_KERNEL" "$BUILD_EXCLUSIVE_ARCH" "$PRE_INSTALL" "$POST_INSTALL" "$POST_REMOVE"
 '''
-        values = subprocess.check_output(['bash', '-c', shell], cwd=ROOT, text=True).splitlines()
+        values = self.source_dkms_conf(shell, 'installed')
         self.assertEqual(values[:5], ['dgx-spark-memory-saver', '0.4.2', '1', 'nvidia-uvm', 'yes'])
         self.assertIn('/isolated/dkms/dgx-spark-memory-saver/0.4.2/' + driver.KERNEL + '/aarch64/module', values[7])
         self.assertEqual(values[1], driver.PACKAGE_VERSION)
