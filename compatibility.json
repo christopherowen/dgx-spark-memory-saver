@@ -1,9 +1,15 @@
 {
   "schema": 1,
-  "package_version": "0.4.1",
+  "package_version": "0.4.2",
   "default_kernel": "7.0.0-1019-nvidia-64k",
   "kernels": {
     "7.0.0-1019-nvidia-64k": {
+      "compiler": "gcc-13"
+    },
+    "7.0.0-1025-nvidia-64k": {
+      "compiler": "gcc-13"
+    },
+    "7.0.0-1027-nvidia-64k": {
       "compiler": "gcc-13"
     }
   },
@@ -18,6 +24,21 @@
         }
       },
       "qualification": "validated"
+    },
+    "580.196.07": {
+      "manifest": "provenance-580.196.json",
+      "patch": "patches/0001-pack-user-leaf-tables.patch",
+      "patch_sha256": "2333f1c1607e6564809b0786b21665a250cf36ddc63c7c4623b445b06f726cd0",
+      "kernels": {
+        "7.0.0-1025-nvidia-64k": {
+          "kernel_package_version": "7.0.0-1025.26~24.04.1"
+        },
+        "7.0.0-1027-nvidia-64k": {
+          "kernel_package_version": "7.0.0-1027.28~24.04.1"
+        }
+      },
+      "qualification": "conditional",
+      "caveat": "Same patched source files as the validated 580.178.04. Built and installed through DKMS, but not loaded on this project's own Sparks: the only GPU checks are another site's, on 7.0.0-1027 (christopherowen/spark-ds41f#1403). Run the checks in docs/usage.md before serving."
     },
     "610.57.04": {
       "manifest": "provenance-610.json",

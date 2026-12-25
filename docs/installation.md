@@ -21,6 +21,9 @@ Follow [kernel setup](kernel.md) to preserve the stock boot entry, install the
 exact packages and prepare compatible swap. Already-prepared machines should
 verify their identities instead of repeating preparation.
 
+Kernel `7.0.0-1019` pairs with NVIDIA 580.178.04; `7.0.0-1025` and `7.0.0-1027` pair
+with 580.196.07 (package version `580.196.07-0ubuntu0.24.04.1`). The table shows the first.
+
 | Requirement | Tested package or tool |
 | --- | --- |
 | 64 KiB kernel and modules | `linux-image-7.0.0-1019-nvidia-64k`, `linux-modules-7.0.0-1019-nvidia-64k` |

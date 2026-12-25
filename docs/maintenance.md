@@ -34,7 +34,7 @@ systemctl --failed
 swapon --show
 ```
 
-Expect `7.0.0-1019-nvidia`, `4096` and NVIDIA `580.178.04`. If you followed the
+Expect the stock kernel you kept, `4096` and its NVIDIA driver. If you followed the
 manual `noauto` swap procedure, run `sudo swapon /swap.img` when the original
 file is not already active. Do not activate `/swap-64k.img` on this kernel.
 Restore the original swap entry's options in `/etc/fstab` and remove the
@@ -66,6 +66,42 @@ file on disk does not replace a module already loaded in memory.
 Record the commit, unsigned and signed module hashes, source version, kernel,
 driver and `uvm_pack_sysmem_leaf_tables` value for each build and load. The historical hashes identify the
 original artifacts; path-sensitive builds may produce different hashes.
+
+## After an update brings a new driver
+
+An ordinary `apt full-upgrade` (or DGX OS update) on a machine with NVIDIA 580.178.04
+installs 580.196.07 and **removes the NVIDIA modules of the `7.0.0-1019` kernels**. The
+next boot is then on a newer kernel with 580.196.07, if one is installed. Memory-saver 0.4.1 and earlier do not
+know that pair, so the stock UVM loads: the driver works, and the memory saving is gone.
+
+Check where the machine is:
+
+```sh
+uname -r
+cat /sys/module/nvidia/version
+cat /sys/module/nvidia_uvm/parameters/uvm_pack_sysmem_leaf_tables   # Y, or no such file
+dkms status -m dgx-spark-memory-saver
+```
+
+To move forward to 580.196.07, with GPU clients stopped, on every node of a cluster:
+
+1. Boot `7.0.0-1025-nvidia-64k` or `7.0.0-1027-nvidia-64k`, with its headers and
+   `nvidia-kernel-source-580-open` installed ([kernel setup](kernel.md)). `getconf PAGESIZE`
+   must print 65536: an update can also leave you on a 4 KiB kernel.
+2. Remove the old registration, `sudo dkms remove -m dgx-spark-memory-saver -v 0.4.1 --all`.
+3. Register, build, install and load 0.4.2 for that kernel ([DKMS steps 3 to 5](dkms.md#3-register-only-the-build-inputs)).
+   The signing key you enrolled before still applies.
+
+To stay on 580.178.04, hold its driver packages **before** updating. Without the hold,
+apt replaces them:
+
+```sh
+sudo apt-mark hold nvidia-kernel-common-580 nvidia-kernel-source-580-open
+apt-get --simulate dist-upgrade | grep -i nvidia   # must not remove the 1019 modules
+```
+
+A held driver gets no security updates, so treat the hold as temporary. The archive no
+longer carries 580.178.04: once replaced, it cannot be reinstalled from there.
 
 ## Kernel and driver updates
 

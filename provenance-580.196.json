@@ -1,0 +1,16 @@
+{
+  "schema_version": 1,
+  "upstream": {
+    "repository": "https://github.com/NVIDIA/open-gpu-kernel-modules",
+    "tag": "580.196.07",
+    "package": "nvidia-kernel-source-580-open",
+    "package_version": "580.196.07-0ubuntu0.24.04.1",
+    "source_root": "/usr/src/nvidia-580.196.07",
+    "file_sha256": {
+      "nvidia-uvm/uvm_mmu.c": "61dcbb1826e6104452d82d319b5b8c810e328e6a606f619e0efaa273d162bdea",
+      "nvidia-uvm/uvm_mmu.h": "9676e8dd2e3ce37390fdac6a8dd18d728d23e81ce4f47f7978971928ec9ba419"
+    }
+  },
+  "patch": "patches/0001-pack-user-leaf-tables.patch",
+  "source_review": "Both patched files are byte-identical to 580.178.04. In nvidia-uvm/ the two releases differ only in uvm_ce_test.c, a confidential-computing self-test. Copied-file provenance is in provenance.json."
+}

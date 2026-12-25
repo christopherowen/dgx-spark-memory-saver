@@ -7,6 +7,7 @@ import copy
 import hashlib
 import importlib.machinery
 import importlib.util
+import os
 from pathlib import Path
 import re
 import subprocess
@@ -199,6 +200,20 @@ class BuildChecks(unittest.TestCase):
         self.assertEqual(receipt['driver'], '610.57.04')
         self.assertEqual(receipt['profile']['qualification'], 'conditional')
 
+    def test_each_driver_builds_only_on_the_kernels_ubuntu_ships_it_for(self):
+        # 580.196.07 reuses the validated patch on unchanged source files; Ubuntu's 1019
+        # modules stay on 580.178.04 and its 1025/1027 modules are on 580.196.07.
+        validated = self.real_profile(VERSION, driver.KERNEL)
+        for kernel in ['7.0.0-1025-nvidia-64k', '7.0.0-1027-nvidia-64k']:
+            profile = self.real_profile('580.196.07', kernel)
+            for key in ['patch', 'patch_sha256']:
+                self.assertEqual(profile[key], validated[key])
+            self.assertEqual(profile['upstream']['file_sha256'], validated['upstream']['file_sha256'])
+            with self.assertRaisesRegex(RuntimeError, 'no profile for'):
+                self.real_profile(VERSION, kernel)
+        with self.assertRaisesRegex(RuntimeError, 'no profile for'):
+            self.real_profile('580.196.07', driver.KERNEL)
+
     def test_cached_dkms_artifact_must_match_current_driver(self):
         cache = Path(self.tmp.name) / 'dkms-cache'
         cache.mkdir()
@@ -242,6 +257,23 @@ class PackagingChecks(unittest.TestCase):
             command.assert_called_once_with('depmod', driver.KERNEL)
 
 
+    def source_dkms_conf(self, shell, module_package_status):
+        # A stand-in dpkg-query, so the result does not depend on this machine's packages.
+        with tempfile.TemporaryDirectory() as tmp:
+            query = Path(tmp) / 'dpkg-query'
+            query.write_text(f'#!/bin/sh\n[ -n "{module_package_status}" ] || exit 1\necho {module_package_status}\n')
+            query.chmod(0o755)
+            return subprocess.check_output(['bash', '-c', shell], cwd=ROOT, text=True,
+                                           env=dict(os.environ, PATH=tmp + os.pathsep + os.environ['PATH'])).splitlines()
+
+    def test_dkms_waits_for_the_kernels_nvidia_modules(self):
+        # apt configures the headers, which runs DKMS, before the NVIDIA modules exist.
+        shell = 'kernelver=7.0.0-1027-nvidia-64k\nsource ./dkms.conf\necho "$BUILD_EXCLUSIVE_KERNEL"\n'
+        for status, builds in [('installed', True), ('unpacked', False), ('half-configured', False), ('', False)]:
+            with self.subTest(status=status):
+                pattern, = self.source_dkms_conf(shell, status)
+                self.assertEqual(bool(re.search(pattern, '7.0.0-1027-nvidia-64k')), builds)
+
     def test_dkms_registers_only_uvm_with_exact_kernel_and_arch(self):
         shell = '''kernelver=7.0.0-1019-nvidia-64k
 kernel_source_dir=/lib/modules/$kernelver/build
@@ -250,13 +282,16 @@ arch=aarch64
 source ./dkms.conf
 printf '%s\\n' "$PACKAGE_NAME" "$PACKAGE_VERSION" "${#BUILT_MODULE_NAME[@]}" "${BUILT_MODULE_NAME[0]}" "$AUTOINSTALL" "$BUILD_EXCLUSIVE_KERNEL" "$BUILD_EXCLUSIVE_ARCH" "$PRE_INSTALL" "$POST_INSTALL" "$POST_REMOVE"
 '''
-        values = subprocess.check_output(['bash', '-c', shell], cwd=ROOT, text=True).splitlines()
-        self.assertEqual(values[:5], ['dgx-spark-memory-saver', '0.4.1', '1', 'nvidia-uvm', 'yes'])
-        self.assertIn('/isolated/dkms/dgx-spark-memory-saver/0.4.1/' + driver.KERNEL + '/aarch64/module', values[7])
+        values = self.source_dkms_conf(shell, 'installed')
+        self.assertEqual(values[:5], ['dgx-spark-memory-saver', '0.4.2', '1', 'nvidia-uvm', 'yes'])
+        self.assertIn('/isolated/dkms/dgx-spark-memory-saver/0.4.2/' + driver.KERNEL + '/aarch64/module', values[7])
         self.assertEqual(values[1], driver.PACKAGE_VERSION)
         self.assertRegex(driver.KERNEL, values[5])
         self.assertIsNone(re.fullmatch(values[5], '7.0.0-1019-nvidia'))
         self.assertIsNone(re.fullmatch(values[5], '7.0.0-1020-nvidia-64k'))
+        for kernel in ['7.0.0-1025-nvidia', '7.0.0-1027-nvidia']:
+            self.assertIsNotNone(re.fullmatch(values[5], kernel + '-64k'))
+            self.assertIsNone(re.fullmatch(values[5], kernel))
         self.assertRegex('aarch64', values[6])
         self.assertIsNone(re.fullmatch(values[6], 'x86_64'))
         for command in values[7:]:

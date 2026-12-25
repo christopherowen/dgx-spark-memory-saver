@@ -10,6 +10,7 @@ resuming a distributed service.
 | --- | --- |
 | Loaded UVM differs from disk | A module was installed/removed after UVM loaded, or a temporary module is active. In a maintenance window, unload and reload the intended module, then recheck. |
 | Patched UVM/RM version mismatch | Remove the override before proceeding with the driver upgrade. Restore matching packaged modules. Do not force a mismatched UVM to load. |
+| Driver changed after an update or reboot | An update installed NVIDIA 580.196.07 with a newer kernel. See [after an update brings a new driver](maintenance.md#after-an-update-brings-a-new-driver). |
 | Both manual and DKMS registration | Choose one installation route. Use the owning route's removal procedure before installing the other. |
 | Manual operation incomplete | The receipt survived a failed/interrupted install or removal. Resolve the reported error and rerun `remove-manual`; do not delete the receipt. |
 | Installed file changed | The manual remover cannot establish ownership. Inspect who replaced it. Do not alter its stored hash to make removal accept it. |
